@@ -122,3 +122,4 @@ button {
 .dialog h2 { margin-top: 0; }
 .dialog ul { padding-left: 20px; }
 .dialog .btn { width: 100%; }
+.loading { text-align: center; color: #a9a59c; }

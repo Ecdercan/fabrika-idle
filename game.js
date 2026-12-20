@@ -215,13 +215,81 @@ function formatDuration(sec) {
 
 /* ===================== Arayüz ===================== */
 
-function startUI() {
-  const storage = window.localStorage;
+// localStorage kullanılamıyorsa (gizli sekme, kısıtlı çerçeve) bellekte tut.
+function safeStorage() {
+  try {
+    const s = window.localStorage;
+    s.setItem('__test', '1');
+    s.removeItem('__test');
+    return s;
+  } catch (e) {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  }
+}
+
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+}
+
+// Claude sayfası olarak açıldığında kaydı kullanıcıya özel bulut kaydına da yazar.
+// GitHub Pages'te window.claude yoktur; o zaman null döner ve sadece localStorage kullanılır.
+async function connectCloud() {
+  const c = typeof window !== 'undefined' && window.claude;
+  if (!c || typeof c.use !== 'function') return null;
+  try {
+    const both = await withTimeout(Promise.all([c.use('db'), c.use('user')]), 10000);
+    if (!both || !both[0] || !both[1]) return null;
+    const [db, user] = both;
+    const id = await withTimeout(user.id(), 10000);
+    if (!id) return null;
+    const ref = db.doc('data/users/' + id + '/fabrika');
+    const snap = await withTimeout(ref.get(), 10000);
+    if (!snap) return null;
+    // Önbellekten "yok" cevabı gerçek kaydın olmadığı anlamına gelmez: üzerine yazma riskine girme.
+    if (!snap.exists && snap.metadata && snap.metadata.fromCache) return null;
+    const raw = snap.exists ? snap.data().save || null : null;
+    let busy = false;
+    let pending = null;
+    async function save(str) {
+      if (busy) { pending = str; return; }
+      busy = true;
+      try { await ref.set({ save: str }); } catch (e) { /* sonraki kayıtta tekrar denenir */ }
+      busy = false;
+      if (pending) { const p = pending; pending = null; save(p); }
+    }
+    return { raw, save };
+  } catch (e) {
+    return null;
+  }
+}
+
+function savedTime(raw) {
+  try { return JSON.parse(raw).lastTime || 0; } catch (e) { return -1; }
+}
+
+async function boot() {
+  const storage = safeStorage();
+  const cloud = await connectCloud();
+  if (cloud && cloud.raw) {
+    let local = null;
+    try { local = storage.getItem(SAVE_KEY); } catch (e) { local = null; }
+    if (!local || savedTime(cloud.raw) > savedTime(local)) {
+      try { storage.setItem(SAVE_KEY, cloud.raw); } catch (e) { /* yok say */ }
+    }
+  }
+  startUI(storage, cloud);
+}
+
+function startUI(storage, cloud) {
+  let hadSave = false;
+  try { hadSave = !!storage.getItem(SAVE_KEY); } catch (e) { hadSave = false; }
   let state = loadGame(storage, Date.now());
-  const hadSave = !!storage.getItem(SAVE_KEY);
   const offline = applyOffline(state, Date.now());
 
   const $ = (sel) => document.querySelector(sel);
+  const loading = $('#loading');
+  if (loading) loading.remove();
   const moneyEl = $('#money');
   const list = $('#products');
   const cards = {};
@@ -323,7 +391,10 @@ function startUI() {
     render();
   }, 100);
 
-  const save = () => saveGame(state, storage, Date.now());
+  const save = () => {
+    saveGame(state, storage, Date.now());
+    if (cloud) cloud.save(JSON.stringify(state));
+  };
   setInterval(save, 10000);
   window.addEventListener('beforeunload', save);
   window.addEventListener('pagehide', save);
@@ -360,6 +431,6 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startUI);
-  else startUI();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 }
