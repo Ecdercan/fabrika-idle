@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1f24">
+  <title>Fabrika Idle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>🏭 Fabrika</h1>
+    <div class="money-box">
+      <span class="label">Para</span>
+      <span id="money">0 ₺</span>
+    </div>
+  </header>
+
+  <main>
+    <button id="click-btn" class="click-btn">⛏️ Cevher Topla<small>+1 Demir Cevheri</small></button>
+    <div id="products"></div>
+  </main>
+
+  <div id="offline" class="overlay" hidden>
+    <div class="dialog">
+      <h2>Tekrar hoş geldin!</h2>
+      <div id="offline-text"></div>
+      <button id="offline-ok" class="btn buy">Devam</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
