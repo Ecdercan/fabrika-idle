@@ -44,10 +44,21 @@ button {
   cursor: pointer;
 }
 
+#scene {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 112vw, 520px);
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: #16191e;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
 .click-btn {
   display: block;
   width: 100%;
-  min-height: 110px;
+  min-height: 84px;
   margin-bottom: 16px;
   border: none;
   border-radius: 18px;
@@ -123,3 +134,6 @@ button {
 .dialog ul { padding-left: 20px; }
 .dialog .btn { width: 100%; }
 .loading { text-align: center; color: #a9a59c; }
+
+.card.flash { animation: flash 1s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 4px #f0a030; } 100% { box-shadow: 0 0 0 0 transparent; } }

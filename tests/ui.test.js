@@ -44,3 +44,55 @@ test('tarayıcıda tıklama, satış, makine alma ve kayıt çalışır', { skip
     await browser.close();
   }
 });
+
+test('fabrika sahnesi çizilir, hareket eder ve cevher yığınına dokunmak cevher verir', { skip: !playwright && 'playwright yok' }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // Makineli bir kayıtla aç ki sahnede üretim olsun
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('kuruldu')) return;
+      sessionStorage.setItem('kuruldu', '1');
+      localStorage.setItem('fabrikaIdleKayit', JSON.stringify({ money: 0, lastTime: Date.now(), products: {
+        ore: { stock: 0, total: 100, machines: 5, speedLvl: 0 }, ingot: { stock: 0, total: 0, machines: 2, speedLvl: 0 } } }));
+    });
+    await page.goto(url);
+    await page.waitForTimeout(500);
+
+    const snap = () => page.evaluate(() => {
+      const c = document.getElementById('scene');
+      return c.toDataURL();
+    });
+    const a = await snap();
+    await page.waitForTimeout(700);
+    const b = await snap();
+    assert.notEqual(a, b, 'sahne canlı olmalı (kareler değişmeli)');
+
+    // Sahnede renkli piksel var mı (boş değil)
+    const colorful = await page.evaluate(() => {
+      const c = document.getElementById('scene');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4 * 50) if (Math.abs(d[i] - d[i + 2]) > 40) n++;
+      return n;
+    });
+    assert.ok(colorful > 50, 'sahnede makineler çizilmiş olmalı');
+
+    // Kazıcılar varken cevher yığını istasyonun solundadır; yığına dokun
+    const pos = await page.evaluate(() => {
+      const [x, y] = window.__game.scene.screenOf(1.5 - 1.85 + 0.25, 1.5 + 0.45 + 0.25, 0);
+      const r = document.getElementById('scene').getBoundingClientRect();
+      return { x: x + r.left, y: y + r.top + window.scrollY };
+    });
+    const before = await page.evaluate(() => window.__game.state.products.ore.total);
+    await page.mouse.click(pos.x, pos.y - (await page.evaluate(() => window.scrollY)));
+    const after = await page.evaluate(() => window.__game.state.products.ore.total);
+    assert.ok(after - before >= 1 && after - before < 2, `dokunuş 1 cevher eklemeli (${before} -> ${after})`);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
